@@ -1,0 +1,1392 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>CineMap - その場所に行くと、世界が広がる</title>
+    
+    <!-- Tailwind CSS for modern fluid styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Google Fonts: Warm rounded and organic Japanese typography -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@400;700;900&display=swap" rel="stylesheet">
+    
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <!-- Leaflet.js: Lightweight and customizable interactive map library -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+    <!-- Canvas Confetti: Celebration effects when unlocking spots -->
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+
+    <!-- Tailwind Custom Colors and Configurations (Image 7827612094333481615.jpeg inspired palette) -->
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"M PLUS Rounded 1c"', 'sans-serif'],
+                    },
+                    colors: {
+                        cocoa: {
+                            100: '#fcfaf2', // Warm ivory/sand background
+                            200: '#f5efe1', // Muted paper beige
+                            800: '#5c4a45', // Cozy cocoa brown text
+                            900: '#3d302c', 
+                        },
+                        brand: {
+                            300: '#fed9b7', // Warm sunset orange
+                            400: '#f9a18f', 
+                            500: '#f07167', // Lively coral red
+                            600: '#df5e54',
+                        },
+                        sage: {
+                            100: '#eef5f1',
+                            500: '#81b29a', // Forest green
+                            600: '#69967e',
+                        },
+                        ocean: {
+                            100: '#e3f2fd',
+                            400: '#a8dadc', // Pastel sea blue
+                            500: '#457b9d',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: #f5efe1;
+            color: #5c4a45;
+            font-family: "M PLUS Rounded 1c", sans-serif;
+            font-weight: 700;
+            overflow: hidden;
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+        }
+
+        /* Fluid full height utility avoiding mobile address bar jumps */
+        .app-container {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            height: 100dvh; 
+            overflow: hidden;
+            background: #f5efe1;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* Screen state transition and layering */
+        .screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: calc(100% - 76px); /* Reserve space for cozy navigation bar */
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.25s ease-in-out, transform 0.25s ease-in-out;
+            transform: scale(0.98);
+            z-index: 10;
+            background: #fcfaf2;
+            overflow-y: auto;
+            padding-bottom: 24px;
+        }
+
+        .screen.active {
+            opacity: 1;
+            pointer-events: auto;
+            transform: scale(1);
+            z-index: 20;
+        }
+
+        /* Leaflet Interactive Map styling with "Paper Map" retro tint */
+        #map {
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+            filter: sepia(0.2) saturate(0.9) contrast(0.95) brightness(1.03);
+        }
+
+        /* Hand-drawn style buttons and panels (ぷっくり立体シャドウ) */
+        .sketch-card {
+            background: #fdfcf7;
+            border: 3.5px solid #5c4a45;
+            border-radius: 24px;
+            box-shadow: 4px 4px 0px 0px #5c4a45;
+            transition: all 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        .sketch-btn {
+            background: #fdfcf7;
+            border: 3px solid #5c4a45;
+            border-radius: 18px;
+            box-shadow: 3.5px 3.5px 0px 0px #5c4a45;
+            transition: all 0.1s ease;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 900;
+        }
+
+        .sketch-btn:active {
+            transform: translate(2.5px, 2.5px);
+            box-shadow: 1px 1px 0px 0px #5c4a45;
+        }
+
+        /* Cozy navigation bar styling */
+        .nav-btn {
+            position: relative;
+            transition: transform 0.2s;
+        }
+        .nav-btn:active {
+            transform: scale(0.9);
+        }
+
+        /* Hand-drawn style Leaflet markers */
+        .custom-marker {
+            position: relative;
+            width: 50px;
+            height: 50px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .marker-body {
+            position: relative;
+            width: 44px;
+            height: 44px;
+            background: #fdfcf7;
+            border: 3.5px solid #5c4a45;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 2;
+            box-shadow: 2px 3px 0px 0px #5c4a45;
+            transition: transform 0.2s;
+            overflow: hidden;
+        }
+        .marker-body img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+        .marker-pin {
+            position: absolute;
+            bottom: 1px;
+            left: 50%;
+            transform: translateX(-50%) rotate(45deg);
+            width: 12px;
+            height: 12px;
+            background: #fdfcf7;
+            border-right: 3.5px solid #5c4a45;
+            border-bottom: 3.5px solid #5c4a45;
+            z-index: 1;
+        }
+        /* Pulsing indicator for locked/unvisited spots */
+        .marker-pulse {
+            position: absolute;
+            width: 56px;
+            height: 56px;
+            border: 3px dashed #f07167;
+            border-radius: 50%;
+            animation: rotate-pulse 8s linear infinite;
+            z-index: 0;
+        }
+        @keyframes rotate-pulse {
+            0% { transform: scale(1) rotate(0deg); opacity: 0.8; }
+            50% { transform: scale(1.15) rotate(180deg); opacity: 0.4; }
+            100% { transform: scale(1) rotate(360deg); opacity: 0.8; }
+        }
+
+        /* Soft bouncy character floating animation */
+        .float-char {
+            animation: floating 3.5s ease-in-out infinite;
+        }
+        @keyframes floating {
+            0% { transform: translateY(0px) rotate(0deg); }
+            50% { transform: translateY(-8px) rotate(1.5deg); }
+            100% { transform: translateY(0px) rotate(0deg); }
+        }
+
+        /* Bottom Sheet panel slider transition */
+        .bottom-sheet {
+            position: absolute;
+            bottom: 74px;
+            left: 0;
+            width: 100%;
+            height: 82%;
+            background: #fcfaf2;
+            border-top-left-radius: 36px;
+            border-top-right-radius: 36px;
+            border-top: 4.5px solid #5c4a45;
+            border-left: 4.5px solid #5c4a45;
+            border-right: 4.5px solid #5c4a45;
+            box-shadow: 0 -8px 30px rgba(92, 74, 69, 0.12);
+            transform: translateY(100%);
+            transition: transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.15);
+            z-index: 40;
+            display: flex;
+            flex-direction: column;
+        }
+        .bottom-sheet.open {
+            transform: translateY(0);
+        }
+        .sheet-handle {
+            width: 60px;
+            height: 8px;
+            background: #e6dec9;
+            border: 2.5px solid #5c4a45;
+            border-radius: 10px;
+            margin: 16px auto 10px auto;
+            cursor: pointer;
+        }
+
+        /* Soft speech bubble for guidance */
+        .bubble {
+            position: relative;
+            background: #fdfcf7;
+            border: 3.5px solid #5c4a45;
+            border-radius: 22px;
+            box-shadow: 4.5px 4.5px 0px 0px #5c4a45;
+        }
+        .bubble::after {
+            content: '';
+            position: absolute;
+            bottom: -13px;
+            left: 32px;
+            border-width: 13px 13px 0;
+            border-style: solid;
+            border-color: #fdfcf7 transparent;
+            display: block;
+            width: 0;
+        }
+        .bubble::before {
+            content: '';
+            position: absolute;
+            bottom: -18px;
+            left: 30px;
+            border-width: 15px 15px 0;
+            border-style: solid;
+            border-color: #5c4a45 transparent;
+            display: block;
+            width: 0;
+            z-index: -1;
+        }
+
+        /* Custom scrollbar styling to fit aesthetic */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #fcfaf2;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #dcd2b8;
+            border-radius: 10px;
+            border: 2px solid #fcfaf2;
+        }
+
+        /* Loading Spinner */
+        .loader {
+            border: 4px solid #e6dec9;
+            border-top: 4px solid #f07167;
+            border-radius: 50%;
+            width: 24px;
+            height: 24px;
+            animation: spin 0.8s linear infinite;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="app-container">
+        
+        <!-- ================= SCREEN 1: MAP (HOME DISCOVERY) ================= -->
+        <div id="screen-map" class="screen active !p-0">
+            <!-- Map Instance Canvas -->
+            <div id="map"></div>
+
+            <!-- Top Floating Header Bar (GPS warp tool & Status) -->
+            <div class="absolute top-4 left-4 right-4 z-[30] flex flex-col gap-2 pointer-events-none">
+                <div class="flex justify-between items-start">
+                    <!-- Creator profile level card -->
+                    <div class="sketch-card py-2 px-3 flex items-center gap-2.5 pointer-events-auto bg-[#fdfcf7] max-w-[190px]">
+                        <div class="w-9 h-9 rounded-full border-2 border-[#5c4a45] overflow-hidden bg-brand-300">
+                            <img src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100&h=100&fit=crop" class="w-full h-full object-cover">
+                        </div>
+                        <div>
+                            <div class="text-[9px] text-[#8c7b74] leading-tight font-black">ぼうけんレベル</div>
+                            <div class="text-xs font-black text-cocoa-800 flex items-center gap-1">
+                                Lv.4 <i class="fa-solid fa-sparkles text-amber-500 animate-pulse"></i>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Warp Controller (For easy demo without actually traveling to Tottori) -->
+                    <div class="flex flex-col gap-1.5 items-end pointer-events-auto">
+                        <button onclick="toggleWarpPanel()" class="w-11 h-11 rounded-full sketch-btn bg-brand-300 text-cocoa-800 hover:scale-105 transition" title="デモ用位置シミュレーター">
+                            <i class="fa-solid fa-map-pin text-base"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Hidden Warp Panel for demonstration -->
+                <div id="warp-panel" class="hidden sketch-card p-3 pointer-events-auto w-full max-w-[280px] bg-[#fdfcf7] flex flex-col gap-2 self-end">
+                    <div class="text-[10px] text-brand-500 font-black"><i class="fa-solid fa-satellite mr-1"></i>現在地シミュレーター（デモ用）</div>
+                    <div class="text-xs text-cocoa-800">スマホが鳥取になくても、以下のボタンでその場所へ疑似ワープできます。</div>
+                    <div class="grid grid-cols-2 gap-2 mt-1">
+                        <button onclick="warpTo(35.5406, 134.2281, '鳥取砂丘')" class="sketch-btn text-[10px] py-1.5 px-2 bg-brand-300">砂丘にワープ</button>
+                        <button onclick="warpTo(35.5323, 134.1293, '白兎海岸')" class="sketch-btn text-[10px] py-1.5 px-2 bg-ocean-400">白兎海岸にワープ</button>
+                    </div>
+                    <button onclick="resetWarp()" class="sketch-btn text-[9px] py-1 bg-cocoa-200 text-cocoa-800">実際の現在地に戻す</button>
+                </div>
+            </div>
+
+            <div class="absolute bottom-4 left-4 right-4 z-[30] pointer-events-none flex flex-col items-start gap-1">
+                <div class="bubble p-3.5 max-w-[290px] pointer-events-auto flex flex-col gap-1 float-char">
+                    <div class="flex items-center gap-1 text-[10px] text-brand-500 font-black">
+                        <i class="fa-solid fa-face-smile-wink"></i> らくだくんの案内 🐫
+                    </div>
+                    <div id="rakuda-hint" class="text-xs text-cocoa-800 leading-snug font-bold">
+                        マップ上のピンをタップしてみよう！鳥取のエモい風景に隠された物語が見つかるよ！
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ================= SCREEN 2: CAMERA (REAL WEB-RTC AR VIEW) ================= -->
+        <div id="screen-camera" class="screen bg-black !p-0" style="height: 100vh; z-index: 60;">
+            <div class="relative w-full h-full flex flex-col justify-between overflow-hidden">
+                
+                <!-- Real Live Camera Element -->
+                <video id="webcam" autoplay playsinline class="absolute inset-0 w-full h-full object-cover z-0"></video>
+                
+                <!-- Fallback background when camera permission is denied/delayed -->
+                <div id="camera-fallback" class="absolute inset-0 bg-cocoa-900 flex flex-col items-center justify-center text-center p-6 z-0">
+                    <i class="fa-solid fa-camera-rotate text-5xl text-[#dcd2b8] mb-3 animate-bounce"></i>
+                    <p class="text-sm text-white font-black">カメラを起動中、または不許可です</p>
+                    <p class="text-xs text-[#a69892] mt-1 max-w-xs">プレビューの動作確認用として、カメラ映像の代わりに疑似風景を表示します。</p>
+                    <img id="fallback-img" src="" class="absolute inset-0 w-full h-full object-cover opacity-30 pointer-events-none">
+                </div>
+
+                <!-- AR Frame Overlay Guide (Semi-transparent overlay to match composition) -->
+                <div class="absolute inset-0 pointer-events-none z-10 flex items-center justify-center">
+                    <img id="ar-guide-image" src="" class="w-full h-full object-cover mix-blend-screen opacity-40 transition-opacity duration-200">
+                </div>
+
+                <!-- Camera top controls -->
+                <div class="relative z-20 p-5 flex justify-between items-center bg-gradient-to-b from-black/80 to-transparent">
+                    <button onclick="closeCamera()" class="w-10 h-10 rounded-full bg-black/50 border border-white/20 text-white flex items-center justify-center sketch-btn">
+                        <i class="fa-solid fa-xmark text-lg"></i>
+                    </button>
+                    <div class="text-center">
+                        <div class="text-xs font-black tracking-wider text-amber-300 flex items-center justify-center gap-1">
+                            <i class="fa-solid fa-wand-magic-sparkles animate-pulse"></i> AR構図トレース
+                        </div>
+                        <div id="match-percent" class="text-[10px] text-white/90 font-bold">手ブレを抑えて構図を合わせよう</div>
+                    </div>
+                    <!-- Camera Switch toggle -->
+                    <button onclick="toggleCameraFacing()" class="w-10 h-10 rounded-full bg-black/50 border border-white/20 text-white flex items-center justify-center sketch-btn">
+                        <i class="fa-solid fa-arrows-rotate text-base"></i>
+                    </button>
+                </div>
+
+                <!-- Composition Assist Grid overlay -->
+                <div class="relative z-10 flex-1 flex items-center justify-center pointer-events-none">
+                    <div class="grid grid-cols-3 grid-rows-3 w-5/6 aspect-square border border-white/30 rounded-xl overflow-hidden">
+                        <div class="border-b border-r border-white/20"></div>
+                        <div class="border-b border-r border-white/20"></div>
+                        <div class="border-b border-white/20"></div>
+                        <div class="border-b border-r border-white/20"></div>
+                        <div class="border-b border-r border-white/20"></div>
+                        <div class="border-b border-white/20"></div>
+                        <div class="border-r border-white/20"></div>
+                        <div class="border-r border-white/20"></div>
+                        <div></div>
+                    </div>
+                </div>
+
+                <!-- Camera shutter and adjustments container -->
+                <div class="relative z-20 p-6 bg-gradient-to-t from-black/80 via-black/30 to-transparent flex flex-col gap-4">
+                    <!-- Composition overlay opacity slider -->
+                    <div class="flex items-center gap-3 bg-black/70 px-4 py-2.5 rounded-2xl border border-white/10">
+                        <span class="text-[10px] text-white/80 whitespace-nowrap font-black">お手本ガイドの濃さ</span>
+                        <input type="range" min="10" max="90" value="40" class="w-full accent-brand-500 h-1 bg-white/20 rounded-lg appearance-none cursor-pointer" oninput="adjustGuideOpacity(this.value)">
+                    </div>
+
+                    <div class="flex justify-between items-center px-6">
+                        <div class="w-12 h-12"></div> <!-- Spacer -->
+                        
+                        <!-- Main Shutter Button -->
+                        <button onclick="triggerShutter()" class="w-20 h-20 rounded-full border-4 border-white bg-white/20 p-1 hover:scale-105 active:scale-95 transition-all">
+                            <div class="w-full h-full rounded-full bg-brand-500 hover:bg-brand-600 flex items-center justify-center text-white">
+                                <i class="fa-solid fa-camera text-2xl"></i>
+                            </div>
+                        </button>
+                        
+                        <!-- Mini tutorial preview on how to capture -->
+                        <div class="relative bg-black/60 p-2 rounded-xl text-white text-[9px] max-w-[80px] text-center border border-white/10">
+                            おなじ画角で重ねて撮ろう！
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Hidden canvas to render the snapped photo -->
+            <canvas id="photo-canvas" class="hidden"></canvas>
+        </div>
+
+        <!-- ================= SCREEN 3: POST / CONTRIBUTE ================= -->
+        <div id="screen-post" class="screen py-6 px-5">
+            <h1 class="text-xl font-black mb-5 text-cocoa-800 flex items-center gap-2">
+                <i class="fa-solid fa-seedling text-sage-500"></i>新しい思い出を発信する
+            </h1>
+            
+            <!-- Spot selector for tag association -->
+            <div class="mb-4">
+                <label class="block text-[10px] text-[#8c7b74] mb-1.5">巡礼したスポット</label>
+                <select id="post-spot-select" class="w-full bg-[#fdfcf7] border-3 border-[#5c4a45] rounded-xl px-3 py-2 text-xs text-cocoa-800 font-bold focus:outline-none focus:ring-0 shadow-[2px_2px_0px_0px_rgba(92,74,69,1)]">
+                    <!-- Spot list loaded dynamically -->
+                </select>
+            </div>
+
+            <!-- Drag & Drop / Tap to select file mock -->
+            <div onclick="triggerMockPhotoUpload()" class="sketch-card mb-5 border-dashed border-4 border-[#5c4a45] flex flex-col items-center justify-center py-10 cursor-pointer bg-[#fdfcf7] hover:bg-cocoa-100 transition">
+                <div class="w-14 h-14 rounded-full bg-brand-300 text-cocoa-800 flex items-center justify-center text-xl mb-2.5 border-2 border-[#5c4a45] shadow-[2px_2px_0px_0px_#5c4a45]">
+                    <i class="fa-solid fa-images"></i>
+                </div>
+                <h3 class="font-black text-xs text-cocoa-800">撮影した写真を追加</h3>
+                <p id="upload-status" class="text-[9px] text-[#8c7b74] mt-1 text-center px-4">タップすると、ARカメラで撮影した最新の写真や、デモ用のエモい画像が自動で選ばれます</p>
+                
+                <!-- Small thumbnail of selected image -->
+                <div id="post-preview-container" class="hidden mt-4 w-28 h-28 rounded-xl border-2 border-[#5c4a45] overflow-hidden shadow-[2px_2px_0px_0px_#5c4a45]">
+                    <img id="post-preview-img" src="" class="w-full h-full object-cover">
+                </div>
+            </div>
+
+            <div class="sketch-card p-4 bg-[#fdfcf7]">
+                <textarea id="post-caption" placeholder="この場所で感じた『エモい瞬間』や、何に心が動かされたか綴ってみましょう..." class="w-full bg-transparent border-none text-cocoa-800 text-xs resize-none h-20 focus:ring-0 outline-none placeholder-[#a69892] font-bold"></textarea>
+                
+                <div class="flex justify-between items-center mt-3 border-t-2 border-cocoa-200 pt-3">
+                    <div class="flex gap-3 text-cocoa-800 text-sm">
+                        <span class="cursor-pointer hover:text-brand-500"><i class="fa-solid fa-location-dot"></i></span>
+                        <span class="cursor-pointer hover:text-brand-500"><i class="fa-solid fa-tag"></i></span>
+                        <span class="cursor-pointer hover:text-brand-500"><i class="fa-solid fa-camera-retro"></i></span>
+                    </div>
+                    <button onclick="submitPost()" class="sketch-btn py-1.5 px-5 bg-brand-500 text-white text-[11px]">
+                        思い出をシェア
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- ================= SCREEN 4: MY PAGE & ADVENTURE BOOK ================= -->
+        <div id="screen-profile" class="screen py-8 px-5">
+            <div class="flex flex-col items-center mb-6 text-center">
+                <div class="relative w-24 h-24 mb-3">
+                    <div class="w-full h-full rounded-full border-4 border-[#5c4a45] overflow-hidden bg-brand-300 shadow-[3px_3px_0px_0px_rgba(92,74,69,1)]">
+                        <img src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=200&h=200&fit=crop" class="w-full h-full object-cover">
+                    </div>
+                    <div class="absolute bottom-0 right-0 w-7 h-7 bg-sage-500 rounded-full flex items-center justify-center border-2 border-[#5c4a45] text-white">
+                        <i class="fa-solid fa-crown text-[10px]"></i>
+                    </div>
+                </div>
+                <h2 class="text-lg font-black text-cocoa-800">鳥取 映像クリエイター</h2>
+                <p class="text-[#8c7b74] text-[10px] mt-0.5">@tottori_creator_vlog</p>
+                
+                <div class="mt-2.5 bg-brand-300 text-cocoa-800 text-[10px] font-black px-3.5 py-1 rounded-full border-2 border-[#5c4a45] shadow-[2px_2px_0px_0px_rgba(92,74,69,1)]">
+                    フォロワー 2.1万人 🎉
+                </div>
+            </div>
+
+            <!-- Adventurer Stats Grid -->
+            <div class="grid grid-cols-3 gap-3 mb-6">
+                <div class="sketch-card p-2 text-center bg-cocoa-100">
+                    <div class="text-base font-black text-cocoa-800" id="stats-unlocked">1 / 2</div>
+                    <div class="text-[8px] text-[#8c7b74] font-black tracking-wider mt-0.5">発見した聖地</div>
+                </div>
+                <div class="sketch-card p-2 text-center bg-cocoa-100">
+                    <div class="text-base font-black text-cocoa-800" id="stats-badges">1</div>
+                    <div class="text-[8px] text-[#8c7b74] font-black tracking-wider mt-0.5">獲得バッジ</div>
+                </div>
+                <div class="sketch-card p-2 text-center bg-cocoa-100">
+                    <div class="text-base font-black text-cocoa-800" id="stats-contributes">2</div>
+                    <div class="text-[8px] text-[#8c7b74] font-black tracking-wider mt-0.5">投稿した思い出</div>
+                </div>
+            </div>
+
+            <!-- Badge Collection -->
+            <div class="mb-6">
+                <h3 class="text-xs font-black text-[#8c7b74] mb-3 flex items-center gap-1">
+                    <i class="fa-solid fa-gift text-brand-500"></i> 集めた冒険のバッジ
+                </h3>
+                <div class="flex gap-3 overflow-x-auto pb-2" id="badges-container">
+                    <!-- Badges load via javascript -->
+                </div>
+            </div>
+
+            <!-- User's Snapped Memories Gallery -->
+            <div>
+                <h3 class="text-xs font-black text-[#8c7b74] mb-3 flex items-center gap-1">
+                    <i class="fa-solid fa-images text-ocean-500"></i> あなたの撮影ギャラリー
+                </h3>
+                <div class="grid grid-cols-2 gap-3" id="gallery-container">
+                    <!-- User photos loaded dynamically -->
+                </div>
+            </div>
+        </div>
+
+        <!-- ================= BOTTOM SHEET (SPOT INFORMATION & CONTENT) ================= -->
+        <div id="spot-sheet" class="bottom-sheet">
+            <div class="sheet-handle" onclick="closeSpotSheet()"></div>
+            
+            <div class="flex-1 overflow-y-auto px-5 pb-8" id="sheet-content">
+                <!-- Spatially-rich dynamic contents generated on demand -->
+            </div>
+        </div>
+
+        <!-- ================= COZY INTERACTIVE BOTTOM TAB BAR ================= -->
+        <nav class="absolute bottom-0 w-full h-[76px] bg-[#fdfcf7] border-t-4 border-[#5c4a45] z-[50] flex justify-around items-center px-2 pb-safe shadow-[0_-4px_10px_rgba(92,74,69,0.04)]">
+            <button onclick="switchTab('map')" id="nav-map" class="nav-btn flex flex-col items-center justify-center w-20 h-full text-brand-500 transition scale-105">
+                <i class="fa-solid fa-map-location-dot text-2xl mb-1"></i>
+                <span class="text-[9px] font-black">ぼうけん</span>
+            </button>
+            <button onclick="switchTab('post')" id="nav-post" class="nav-btn flex flex-col items-center justify-center w-20 h-full text-[#8c7b74] transition">
+                <div class="w-9 h-9 rounded-full bg-brand-500 border-2 border-[#5c4a45] flex items-center justify-center text-white shadow-[2px_2px_0px_0px_rgba(92,74,69,1)] active:translate-y-0.5 active:shadow-[1px_1px_0px_0px_rgba(92,74,69,1)] transition">
+                    <i class="fa-solid fa-plus text-base"></i>
+                </div>
+                <span class="text-[9px] font-black mt-1">のせる</span>
+            </button>
+            <button onclick="switchTab('profile')" id="nav-profile" class="nav-btn flex flex-col items-center justify-center w-20 h-full text-[#8c7b74] transition">
+                <i class="fa-solid fa-user-astronaut text-2xl mb-1"></i>
+                <span class="text-[9px] font-black">マイページ</span>
+            </button>
+        </nav>
+
+        <!-- Dynamic notification Toast alerts -->
+        <div id="toast" class="absolute top-16 left-1/2 transform -translate-x-1/2 -translate-y-24 opacity-0 transition-all duration-300 z-[100] bg-[#fdfcf7] text-cocoa-800 border-3 border-[#5c4a45] px-5 py-3.5 rounded-2xl shadow-[4px_4px_0px_0px_rgba(92,74,69,1)] flex items-center gap-2.5 whitespace-nowrap pointer-events-none">
+            <i id="toast-icon" class="fa-solid fa-star text-amber-400 text-base"></i>
+            <span id="toast-msg" class="text-xs font-black">お知らせ</span>
+        </div>
+    </div>
+
+    <script>
+        // --- 1. Sound Generator (Web Audio API Synthesizer) ---
+        // Avoids external sound assets to guarantee instant responsive feedback
+        class SoundEffects {
+            constructor() {
+                this.ctx = null;
+            }
+            init() {
+                if (!this.ctx) {
+                    this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+                }
+            }
+            playPop() {
+                this.init();
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(400, this.ctx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(1200, this.ctx.currentTime + 0.1);
+                
+                gain.gain.setValueAtTime(0.15, this.ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + 0.12);
+                
+                osc.start();
+                osc.stop(this.ctx.currentTime + 0.12);
+            }
+            playShutter() {
+                this.init();
+                // Simple white noise burst to simulate shutter click
+                const bufferSize = this.ctx.sampleRate * 0.1;
+                const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+                const data = buffer.getChannelData(0);
+                for (let i = 0; i < bufferSize; i++) {
+                    data[i] = Math.random() * 2 - 1;
+                }
+                const noise = this.ctx.createBufferSource();
+                noise.buffer = buffer;
+                
+                const filter = this.ctx.createBiquadFilter();
+                filter.type = 'highpass';
+                filter.frequency.value = 1000;
+                
+                const gain = this.ctx.createGain();
+                gain.gain.setValueAtTime(0.3, this.ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + 0.1);
+                
+                noise.connect(filter);
+                filter.connect(gain);
+                gain.connect(this.ctx.destination);
+                
+                noise.start();
+                noise.stop(this.ctx.currentTime + 0.1);
+            }
+            playSuccess() {
+                this.init();
+                // Playful musical interval to praise user activity
+                const now = this.ctx.currentTime;
+                const notes = [523.25, 659.25, 783.99, 1046.50]; // C - E - G - C arpeggio
+                notes.forEach((freq, idx) => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(freq, now + idx * 0.08);
+                    gain.gain.setValueAtTime(0.1, now + idx * 0.08);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + idx * 0.08 + 0.25);
+                    osc.start(now + idx * 0.08);
+                    osc.stop(now + idx * 0.08 + 0.3);
+                });
+            }
+        }
+        const sfx = new SoundEffects();
+
+        // --- 2. Application Core Data & LocalStorage integration ---
+        let map;
+        let activeSpotId = null;
+        let markers = [];
+        let userLocation = null;
+        
+        // Simulators state
+        let fakeLocation = null; // Set when user triggers Warp Simulation
+        let activeCameraStream = null;
+        let cameraFacing = 'user'; // 'user' or 'environment'
+        let lastCapturedPhoto = null; // Save to memory for post upload
+
+        // Core interactive spot dataset in Tottori prefecture
+        const defaultSpots = [
+            {
+                id: 'spot-dune',
+                name: '鳥取砂丘 - 黄金の風紋',
+                lat: 35.5406, 
+                lng: 134.2281,
+                creator: '高校生クリエイター T',
+                creatorImg: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100&h=100&fit=crop',
+                thumbnail: 'https://images.unsplash.com/photo-1549487979-38b4d8ec8891?q=80&w=600&auto=format&fit=crop', // Sand dune day
+                secretVideoThumb: 'https://images.unsplash.com/photo-1509316785289-025f5b846b35?q=80&w=600&auto=format&fit=crop', // Sand dune magic hour
+                description: '日本最大級の起伏を誇る鳥取砂丘。風と光が重なる「風紋」は、二度と同じ姿を描かない、一瞬だけの奇跡。ここに立って、自然の大きなストーリーをカメラにおさめよう。',
+                isUnlocked: false,
+                rewardBadge: { id: 'badge-dune', name: '砂丘の開拓者', icon: 'fa-wind', color: 'bg-amber-100 text-amber-600' },
+                secretGallery: [
+                    'https://images.unsplash.com/photo-1509316785289-025f5b846b35?w=300&h=300&fit=crop',
+                    'https://images.unsplash.com/photo-1518002171953-a080ee817e1f?w=300&h=300&fit=crop'
+                ],
+                customIcon: 'fa-sun'
+            },
+            {
+                id: 'spot-rabbit',
+                name: '白兎海岸 - 神話の桃色夕日',
+                lat: 35.5323, 
+                lng: 134.1293,
+                creator: 'Videographer Yuka',
+                creatorImg: 'https://images.unsplash.com/photo-1517841905240-472988babdf9?w=100&h=100&fit=crop',
+                thumbnail: 'https://images.unsplash.com/photo-1505118380757-91f5f5632de0?q=80&w=600&auto=format&fit=crop', // Shore sunset
+                secretVideoThumb: 'https://images.unsplash.com/photo-1518992028580-60b64c8d50df?q=80&w=600&auto=format&fit=crop', // Magical shore
+                description: '神話「因幡の白うさぎ」の舞台とされるロマン溢れる海岸。空が桃色に染まるマジックアワーには、神話の空気感がレンズの向こうに溶け出します。',
+                isUnlocked: true, // Unlocked initially to showcase both UI branches
+                rewardBadge: { id: 'badge-rabbit', name: '神話の旅人', icon: 'fa-water', color: 'bg-sky-100 text-sky-600' },
+                secretGallery: [
+                    'https://images.unsplash.com/photo-1471922694854-ff1b63b20054?w=300&h=300&fit=crop',
+                    'https://images.unsplash.com/photo-1519046904884-53103b34b206?w=300&h=300&fit=crop'
+                ],
+                customIcon: 'fa-shinto-portal'
+            }
+        ];
+
+        let spotsData = JSON.parse(localStorage.getItem('cinemap_spots')) || defaultSpots;
+        
+        let userPosts = JSON.parse(localStorage.getItem('cinemap_posts')) || [
+            {
+                id: 'p-1',
+                spotId: 'spot-rabbit',
+                caption: '白兎海岸の奇跡！ほんとにピンクと紫色のグラデーションが綺麗でした…！また絶対行きます！',
+                image: 'https://images.unsplash.com/photo-1505118380757-91f5f5632de0?q=80&w=400&auto=format&fit=crop',
+                date: '2026/05/18'
+            }
+        ];
+
+        window.onload = () => {
+            initLeafletMap();
+            requestRealGeoLocation();
+            renderBadges();
+            renderGallery();
+            setupPostForm();
+            
+            // Interaction: Tap everywhere plays a gentle pop sound
+            document.querySelectorAll('button, [onclick]').forEach(el => {
+                el.addEventListener('click', () => sfx.playPop());
+            });
+        };
+
+        // Initialize custom style interactive Map
+        function initLeafletMap() {
+            // Focus map center to Tottori dynamic coordinates
+            map = L.map('map', {
+                zoomControl: false,
+                attributionControl: false
+            }).setView([35.536, 134.175], 12);
+
+            // Paper tint style tile layer
+            L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+                maxZoom: 18
+            }).addTo(map);
+
+            L.control.zoom({ position: 'topright' }).addTo(map);
+
+            updateMapMarkers();
+        }
+
+        // Handle dynamically styling Leaflet markers based on unlock condition
+        function createMarkerHTML(spot) {
+            const hasPulse = !spot.isUnlocked;
+            return `
+                <div class="custom-marker">
+                    ${hasPulse ? '<div class="marker-pulse"></div>' : ''}
+                    <div class="marker-body ${spot.isUnlocked ? 'border-sage-600 bg-sage-100' : 'border-[#5c4a45]'}">
+                        <img src="${spot.creatorImg}" alt="creator">
+                    </div>
+                    <div class="marker-pin"></div>
+                </div>
+            `;
+        }
+
+        function updateMapMarkers() {
+            markers.forEach(m => map.removeLayer(m));
+            markers = [];
+
+            spotsData.forEach(spot => {
+                const markerIcon = L.divIcon({
+                    html: createMarkerHTML(spot),
+                    className: '',
+                    iconSize: [50, 50],
+                    iconAnchor: [25, 50]
+                });
+
+                const marker = L.marker([spot.lat, spot.lng], { icon: markerIcon })
+                    .addTo(map)
+                    .on('click', () => {
+                        // Offset a bit south to align perfectly with bottom sheet
+                        map.setView([spot.lat - 0.014, spot.lng], 13, { animate: true });
+                        openSpotSheet(spot.id);
+                    });
+                markers.push(marker);
+            });
+        }
+
+        // Check real/fake current coordinates of user and compute range in meters
+        function getActiveCoordinates() {
+            if (fakeLocation) {
+                return fakeLocation;
+            }
+            return userLocation || { lat: 35.5406, lng: 134.2281 }; // Default fallback
+        }
+
+        function calculateDistance(lat1, lon1, lat2, lon2) {
+            const R = 6371e3; // Earth radius in meters
+            const phi1 = lat1 * Math.PI / 180;
+            const phi2 = lat2 * Math.PI / 180;
+            const deltaPhi = (lat2 - lat1) * Math.PI / 180;
+            const deltaLambda = (lon2 - lon1) * Math.PI / 180;
+
+            const a = Math.sin(deltaPhi / 2) * Math.sin(deltaPhi / 2) +
+                      Math.cos(phi1) * Math.cos(phi2) *
+                      Math.sin(deltaLambda / 2) * Math.sin(deltaLambda / 2);
+            const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+
+            return R * c; // distance in meters
+        }
+
+        // Fetch location to give accurate measurements
+        function requestRealGeoLocation() {
+            if (navigator.geolocation) {
+                navigator.geolocation.getCurrentPosition(
+                    (position) => {
+                        userLocation = {
+                            lat: position.coords.latitude,
+                            lng: position.coords.longitude
+                        };
+                        updateRakudaHint();
+                    },
+                    (error) => {
+                        console.warn("Real GPS access denied/failed, falling back to default.");
+                    }
+                );
+            }
+        }
+
+        // Update advisor dialog dynamically based on user range
+        function updateRakudaHint() {
+            const hintBox = document.getElementById('rakuda-hint');
+            const loc = getActiveCoordinates();
+            
+            // Check nearest spot
+            let nearestDist = Infinity;
+            let nearestSpot = null;
+            spotsData.forEach(spot => {
+                const dist = calculateDistance(loc.lat, loc.lng, spot.lat, spot.lng);
+                if (dist < nearestDist) {
+                    nearestDist = dist;
+                    nearestSpot = spot;
+                }
+            });
+
+            if (nearestSpot) {
+                const distInKm = (nearestDist / 1000).toFixed(1);
+                if (nearestDist < 150) { // Near enough to unlock
+                    hintBox.innerHTML = `おぉっ！現在地は「<strong>${nearestSpot.name}</strong>」のすぐ近くだよ！チェックインして限定の絶景コンテンツを解放しよう！🐫`;
+                } else {
+                    hintBox.innerHTML = `ここから一番近いのは「<strong>${nearestSpot.name}</strong>」（約 ${distInKm}km）だよ。散歩がてら行ってみよう！近くにない場合は、右上のピンボタンで疑似ワープしてみてね！🐫`;
+                }
+            }
+        }
+
+        // Render spot content dynamically matching visit status
+        function openSpotSheet(spotId) {
+            activeSpotId = spotId;
+            const spot = spotsData.find(s => s.id === spotId);
+            if (!spot) return;
+
+            const sheet = document.getElementById('spot-sheet');
+            const content = document.getElementById('sheet-content');
+
+            const loc = getActiveCoordinates();
+            const distance = calculateDistance(loc.lat, loc.lng, spot.lat, spot.lng);
+            const isNear = distance < 200; // 200m range is active
+
+            if (spot.isUnlocked) {
+                // VISITED: Unlocked full cozy portfolio gallery & real camera integration
+                content.innerHTML = `
+                    <div class="flex justify-between items-start mb-5">
+                        <div>
+                            <span class="inline-block bg-sage-500 text-white text-[9px] font-black px-2.5 py-1 rounded-full border-2 border-[#5c4a45] shadow-[1px_1px_0px_0px_#5c4a45] mb-2">
+                                <i class="fa-solid fa-circle-check mr-1"></i>巡礼完了
+                            </span>
+                            <h2 class="text-xl font-black text-cocoa-800">${spot.name}</h2>
+                        </div>
+                        <div class="w-11 h-11 rounded-full border-2 border-[#5c4a45] ${spot.rewardBadge.color} flex items-center justify-center text-base shadow-[2.5px_2.5px_0px_0px_#5c4a45]">
+                            <i class="fa-solid ${spot.rewardBadge.icon}"></i>
+                        </div>
+                    </div>
+
+                    <!-- Creator Cine-Vlog segment -->
+                    <div class="mb-5">
+                        <div class="flex items-center gap-2 mb-2">
+                            <img src="${spot.creatorImg}" class="w-6 h-6 rounded-full border-2 border-[#5c4a45]">
+                            <span class="text-xs font-black text-cocoa-800">${spot.creator}</span>
+                        </div>
+                        <div class="relative w-full aspect-video rounded-2xl border-3 border-[#5c4a45] overflow-hidden bg-black shadow-[3px_3px_0px_0px_#5c4a45]">
+                            <img src="${spot.secretVideoThumb}" class="w-full h-full object-cover opacity-85">
+                            <div class="absolute inset-0 bg-gradient-to-t from-black/50 to-transparent"></div>
+                            <div onclick="simulateVideoPlayer()" class="absolute inset-0 flex items-center justify-center cursor-pointer">
+                                <div class="w-14 h-14 rounded-full bg-brand-500 text-white flex items-center justify-center border-3 border-[#5c4a45] shadow-[2.5px_2.5px_0px_0px_#5c4a45] hover:scale-105 transition">
+                                    <i class="fa-solid fa-play ml-1 text-base"></i>
+                                </div>
+                            </div>
+                            <div class="absolute bottom-3 left-3 text-white text-[10px] font-black">
+                                <i class="fa-solid fa-clapperboard mr-1"></i> 限定シネマティック映像 (1.5sループ)
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Creative AR photography segment -->
+                    <div class="mb-2">
+                        <h3 class="text-xs font-black text-cocoa-800 mb-2 flex items-center gap-1">
+                            <i class="fa-solid fa-camera text-brand-500"></i> 同じ画角をトレース撮影
+                        </h3>
+                        <p class="text-[10px] text-[#8c7b74] mb-3 leading-relaxed">
+                            このスポットの傑作シーンを重ねて、全く同じ構図で写真を撮ることができます。
+                        </p>
+                        
+                        <div class="grid grid-cols-2 gap-3">
+                            <!-- Spot secret reference pics -->
+                            ${spot.secretGallery.map(img => `
+                                <div class="aspect-square rounded-2xl border-2 border-[#5c4a45] overflow-hidden shadow-[2px_2px_0px_0px_#5c4a45]">
+                                    <img src="${img}" class="w-full h-full object-cover">
+                                </div>
+                            `).join('')}
+
+                            <!-- Dynamic AR camera launch button -->
+                            <div onclick="openARCamera('${spot.id}')" class="aspect-square rounded-2xl border-4 border-dashed border-[#5c4a45] flex flex-col items-center justify-center text-[#8c7b74] hover:text-brand-500 hover:border-brand-500 cursor-pointer bg-cocoa-100 hover:bg-white transition-all">
+                                <i class="fa-solid fa-wand-magic-sparkles text-xl mb-1.5 text-brand-500 animate-pulse"></i>
+                                <span class="text-[10px] font-black">カメラを起動</span>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            } else {
+                // LOCKED: Shows locked preview, range tracker, and the physical check-in button
+                const roundedDistance = distance > 1000 ? `${(distance / 1000).toFixed(1)} km` : `${Math.round(distance)} m`;
+                
+                content.innerHTML = `
+                    <div class="flex items-center gap-2 mb-2 mt-1">
+                        <img src="${spot.creatorImg}" class="w-7 h-7 rounded-full border-2 border-[#5c4a45]">
+                        <span class="text-[10px] font-black text-[#8c7b74]">${spot.creator}</span>
+                        <span class="ml-auto text-[8px] bg-brand-300 text-cocoa-800 font-black border-2 border-[#5c4a45] px-2.5 py-0.5 rounded-full">
+                            <i class="fa-solid fa-lock mr-0.5"></i> 未解放
+                        </span>
+                    </div>
+
+                    <h2 class="text-xl font-black text-cocoa-800 mb-3">${spot.name}</h2>
+                    
+                    <!-- Locked Teaser Video mock -->
+                    <div class="relative w-full aspect-video rounded-2xl border-3 border-[#5c4a45] overflow-hidden bg-black mb-4 shadow-[3px_3px_0px_0px_#5c4a45]">
+                        <img src="${spot.thumbnail}" class="w-full h-full object-cover filter blur-md opacity-60">
+                        <div class="absolute inset-0 bg-cocoa-900/50 flex flex-col items-center justify-center p-4 text-center">
+                            <div class="w-10 h-10 rounded-full bg-white border-2 border-[#5c4a45] flex items-center justify-center text-cocoa-800 mb-1.5 shadow-[2px_2px_0px_0px_#5c4a45]">
+                                <i class="fa-solid fa-location-crosshairs text-sm"></i>
+                            </div>
+                            <div class="text-[10px] font-black text-white">目的地まであと: ${roundedDistance}</div>
+                            <p class="text-[8px] text-[#fdfcf7] mt-1 max-w-[200px]">現地200メートル以内に入ると特別なシネマ映像とバッジが解放されます</p>
+                        </div>
+                    </div>
+
+                    <p class="text-xs font-bold text-cocoa-800 leading-relaxed mb-5 bg-cocoa-100 p-3.5 rounded-2xl border-2 border-[#5c4a45]">
+                        ${spot.description}
+                    </p>
+
+                    <!-- Cozy checkin board -->
+                    <div class="sketch-card p-4.5 bg-brand-300/20 border-[#5c4a45]">
+                        <h3 class="font-black text-xs text-cocoa-800 mb-0.5">現地に到着したかな？ 🐫</h3>
+                        <p class="text-[9px] text-[#8c7b74] mb-3">チェックイン機能で、あなたの現在地を探査します！</p>
+                        
+                        <button id="btn-checkin" onclick="simulateCheckIn('${spot.id}', ${isNear})" class="w-full sketch-btn bg-brand-500 hover:bg-brand-600 text-white py-3 font-black flex items-center justify-center gap-1.5 text-xs">
+                            <i class="fa-solid fa-street-view"></i> チェックインして物語をひらく！
+                        </button>
+                    </div>
+                `;
+            }
+
+            sheet.classList.add('open');
+        }
+
+        function closeSpotSheet() {
+            const sheet = document.getElementById('spot-sheet');
+            sheet.classList.remove('open');
+            activeSpotId = null;
+        }
+
+        // Checkin simulation verifying user position relative to target
+        function simulateCheckIn(spotId, isNear) {
+            const btn = document.getElementById('btn-checkin');
+            if (!btn) return;
+
+            btn.innerHTML = `<div class="loader"></div> <span class="ml-2 text-[10px]">位置座標を照合中...</span>`;
+            btn.classList.add('pointer-events-none');
+            sfx.playPop();
+
+            setTimeout(() => {
+                // If not near, we show a popup with option to force-warp for demo convenience
+                if (!isNear) {
+                    btn.innerHTML = `<i class="fa-solid fa-triangle-exclamation"></i> まだ遠いよ！`;
+                    btn.classList.remove('pointer-events-none');
+                    sfx.playPop();
+                    
+                    showToast("📌 スポットから少し遠いようです。シミュレーターでワープしてみてね！");
+                    document.getElementById('warp-panel').classList.remove('hidden');
+                    return;
+                }
+
+                // SUCCESS: Position match approved
+                const spotIndex = spotsData.findIndex(s => s.id === spotId);
+                if (spotIndex > -1) {
+                    spotsData[spotIndex].isUnlocked = true;
+                    localStorage.setItem('cinemap_spots', JSON.stringify(spotsData));
+
+                    // Confetti explosion
+                    triggerVictoryConfetti();
+                    sfx.playSuccess();
+                    
+                    showToast("🎉 おめでとう！『" + spotsData[spotIndex].name + "』が解放されました！");
+                    
+                    updateMapMarkers();
+                    renderBadges();
+                    updateRakudaHint();
+                    
+                    // Re-render sheet in unlocked state
+                    openSpotSheet(spotId);
+                }
+            }, 1500);
+        }
+
+        // Dynamic toast notifications
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toast-msg').textContent = msg;
+            toast.classList.remove('-translate-y-24', 'opacity-0');
+            toast.classList.add('translate-y-0', 'opacity-100');
+            
+            setTimeout(() => {
+                toast.classList.remove('translate-y-0', 'opacity-100');
+                toast.classList.add('-translate-y-24', 'opacity-0');
+            }, 3000);
+        }
+
+        function triggerVictoryConfetti() {
+            const duration = 2000;
+            const end = Date.now() + duration;
+
+            (function frame() {
+                confetti({
+                    particleCount: 4,
+                    angle: 60,
+                    spread: 55,
+                    origin: { x: 0 },
+                    colors: ['#f07167', '#81b29a', '#fed9b7']
+                });
+                confetti({
+                    particleCount: 4,
+                    angle: 120,
+                    spread: 55,
+                    origin: { x: 1 },
+                    colors: ['#f07167', '#81b29a', '#fed9b7']
+                });
+
+                if (Date.now() < end) {
+                    requestAnimationFrame(frame);
+                }
+            }());
+        }
+
+        // Warp device panel control
+        function toggleWarpPanel() {
+            const panel = document.getElementById('warp-panel');
+            panel.classList.toggle('hidden');
+        }
+
+        function warpTo(lat, lng, name) {
+            fakeLocation = { lat, lng };
+            map.setView([lat - 0.012, lng], 13, { animate: true });
+            showToast(`🚀 疑似位置を『${name}』に設定しました！`);
+            updateRakudaHint();
+            
+            // If checking in on currently opened spot, reload the details sheet
+            if (activeSpotId) {
+                openSpotSheet(activeSpotId);
+            }
+        }
+
+        function resetWarp() {
+            fakeLocation = null;
+            showToast("🌍 疑似位置をリセットし、実際のGPS位置に戻しました");
+            updateRakudaHint();
+            if (activeSpotId) {
+                openSpotSheet(activeSpotId);
+            }
+        }
+
+        function simulateVideoPlayer() {
+            sfx.playPop();
+            showToast("🎥 フルスクリーン動画プレーヤー（モック）が起動しました");
+        }
+
+        // Initialize user device's camera stream inside the AR frame
+        async function openARCamera(spotId) {
+            closeSpotSheet();
+            
+            const spot = spotsData.find(s => s.id === spotId);
+            if (!spot) return;
+
+            // Set overlay guides
+            document.getElementById('ar-guide-image').src = spot.thumbnail;
+            document.getElementById('fallback-img').src = spot.secretVideoThumb;
+            document.getElementById('screen-camera').classList.add('active');
+
+            // Boot webcam stream
+            try {
+                if (activeCameraStream) {
+                    stopCameraStream();
+                }
+                
+                const constraints = {
+                    video: {
+                        facingMode: cameraFacing,
+                        width: { ideal: 1280 },
+                        height: { ideal: 720 }
+                    },
+                    audio: false
+                };
+                
+                activeCameraStream = await navigator.mediaDevices.getUserMedia(constraints);
+                const videoEl = document.getElementById('webcam');
+                videoEl.srcObject = activeCameraStream;
+                videoEl.classList.remove('hidden');
+                document.getElementById('camera-fallback').classList.add('hidden');
+                
+                showToast("✨ ARカメラが起動しました。構図を合わせてね！");
+            } catch (err) {
+                console.warn("Camera hardware access denied/unavailable. Using static placeholder backdrop.", err);
+                // Fallback rendering
+                document.getElementById('webcam').classList.add('hidden');
+                document.getElementById('camera-fallback').classList.remove('hidden');
+            }
+        }
+
+        function stopCameraStream() {
+            if (activeCameraStream) {
+                activeCameraStream.getTracks().forEach(track => track.stop());
+                activeCameraStream = null;
+            }
+        }
+
+        function closeCamera() {
+            stopCameraStream();
+            document.getElementById('screen-camera').classList.remove('active');
+            switchTab('map');
+        }
+
+        function toggleCameraFacing() {
+            sfx.playPop();
+            cameraFacing = (cameraFacing === 'user') ? 'environment' : 'user';
+            if (activeSpotId) {
+                openARCamera(activeSpotId);
+            }
+        }
+
+        function adjustGuideOpacity(val) {
+            document.getElementById('ar-guide-image').style.opacity = val / 100;
+        }
+
+        // Capture snapshot of current canvas combining camera stream & translucent guideline
+        function triggerShutter() {
+            sfx.playShutter();
+            
+            // Flash screen effect
+            const flash = document.createElement('div');
+            flash.className = 'absolute inset-0 bg-white z-[80] transition-opacity duration-150 opacity-100 pointer-events-none';
+            document.getElementById('screen-camera').appendChild(flash);
+            setTimeout(() => {
+                flash.style.opacity = 0;
+                setTimeout(() => flash.remove(), 150);
+            }, 50);
+
+            const video = document.getElementById('webcam');
+            const canvas = document.getElementById('photo-canvas');
+            const ctx = canvas.getContext('2d');
+            
+            canvas.width = 640;
+            canvas.height = 480;
+
+            if (activeCameraStream) {
+                // Real captured photo from stream
+                ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+            } else {
+                // If stream doesn't work, we paint the fallback image combined with simulated guide
+                const img = new Image();
+                img.crossOrigin = "Anonymous";
+                img.src = document.getElementById('fallback-img').src;
+                img.onload = () => {
+                    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                    savePostPhoto(canvas.toDataURL());
+                };
+                return;
+            }
+
+            savePostPhoto(canvas.toDataURL());
+        }
+
+        function savePostPhoto(dataUrl) {
+            lastCapturedPhoto = dataUrl;
+            
+            showToast("📸 エモい構図を撮影完了！保存しました！");
+            triggerVictoryConfetti();
+            
+            setTimeout(() => {
+                stopCameraStream();
+                document.getElementById('screen-camera').classList.remove('active');
+                
+                // Prompt user to directly post their masterpiece
+                switchTab('post');
+                preparePostWithARPhoto(dataUrl);
+            }, 1000);
+        }
+
+        function setupPostForm() {
+            const select = document.getElementById('post-spot-select');
+            select.innerHTML = spotsData.map(spot => `
+                <option value="${spot.id}">${spot.name}</option>
+            `).join('');
+        }
+
+        function preparePostWithARPhoto(photoUrl) {
+            const select = document.getElementById('post-spot-select');
+            if (activeSpotId) {
+                select.value = activeSpotId;
+            }
+            
+            document.getElementById('post-preview-container').classList.remove('hidden');
+            document.getElementById('post-preview-img').src = photoUrl;
+            document.getElementById('upload-status').textContent = "ARカメラで撮影された写真がセットされました！";
+        }
+
+        function triggerMockPhotoUpload() {
+            sfx.playPop();
+            const demoPhotos = [
+                'https://images.unsplash.com/photo-1549487979-38b4d8ec8891?w=400&h=400&fit=crop',
+                'https://images.unsplash.com/photo-1509316785289-025f5b846b35?w=400&h=400&fit=crop',
+                'https://images.unsplash.com/photo-1505118380757-91f5f5632de0?w=400&h=400&fit=crop'
+            ];
+            const chosen = demoPhotos[Math.floor(Math.random() * demoPhotos.length)];
+            lastCapturedPhoto = chosen;
+            
+            document.getElementById('post-preview-container').classList.remove('hidden');
+            document.getElementById('post-preview-img').src = chosen;
+            document.getElementById('upload-status').textContent = "デモ用の風景写真がセットされました！";
+            showToast("🖼️ 写真がアップロードされました");
+        }
+
+        function submitPost() {
+            const caption = document.getElementById('post-caption').value.trim();
+            const spotId = document.getElementById('post-spot-select').value;
+            const photoSrc = lastCapturedPhoto || 'https://images.unsplash.com/photo-1549487979-38b4d8ec8891?w=400&h=400&fit=crop';
+
+            if (!caption) {
+                showToast("✍️ メッセージを何か書いてみてくださいね！");
+                return;
+            }
+
+            const newPost = {
+                id: `p-${Date.now()}`,
+                spotId,
+                caption,
+                image: photoSrc,
+                date: new Date().toLocaleDateString('ja-JP')
+            };
+
+            userPosts.unshift(newPost);
+            localStorage.setItem('cinemap_posts', JSON.stringify(userPosts));
+
+            // Visual feedback
+            triggerVictoryConfetti();
+            sfx.playSuccess();
+            showToast("✨ 思い出をシェアしました！");
+
+            // Reset Form
+            document.getElementById('post-caption').value = '';
+            document.getElementById('post-preview-container').classList.add('hidden');
+            document.getElementById('upload-status').textContent = "タップすると、ARカメラで撮影した写真やダミー写真を選択できます";
+            lastCapturedPhoto = null;
+
+            // Update Gallery View & navigate to Profile
+            renderGallery();
+            setTimeout(() => {
+                switchTab('profile');
+            }, 800);
+        }
+
+        // Render badges user unlocked
+        function renderBadges() {
+            const container = document.getElementById('badges-container');
+            const statsUn = document.getElementById('stats-unlocked');
+            const statsBa = document.getElementById('stats-badges');
+
+            const unlockedSpots = spotsData.filter(s => s.isUnlocked);
+            
+            // Set dynamic header stats numbers
+            if (statsUn) statsUn.textContent = `${unlockedSpots.length} / ${spotsData.length}`;
+            if (statsBa) statsBa.textContent = `${unlockedSpots.length}`;
+
+            if (unlockedSpots.length === 0) {
+                container.innerHTML = `
+                    <div class="text-[10px] text-[#8c7b74] font-black italic p-2">
+                        巡礼してチェックインすると、ここにバッジが集まるよ！
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = unlockedSpots.map(spot => `
+                <div class="sketch-card p-2.5 flex flex-col items-center min-w-[94px] bg-[#fdfcf7] text-center">
+                    <div class="w-10 h-10 rounded-full border-2 border-[#5c4a45] ${spot.rewardBadge.color} flex items-center justify-center mb-1.5 shadow-[2px_2px_0px_0px_rgba(92,74,69,1)]">
+                        <i class="fa-solid ${spot.rewardBadge.icon} text-base"></i>
+                    </div>
+                    <span class="text-[9px] font-black leading-tight text-cocoa-800">${spot.rewardBadge.name}</span>
+                </div>
+            `).join('');
+        }
+
+        // Render posts made by user
+        function renderGallery() {
+            const container = document.getElementById('gallery-container');
+            const statsCo = document.getElementById('stats-contributes');
+            if (statsCo) statsCo.textContent = userPosts.length;
+
+            if (userPosts.length === 0) {
+                container.innerHTML = `
+                    <div class="col-span-2 text-center py-8 text-xs text-[#8c7b74] font-bold">
+                        まだ投稿した思い出はありません
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = userPosts.map(post => {
+                const assocSpot = spotsData.find(s => s.id === post.spotId);
+                const spotName = assocSpot ? assocSpot.name : '未知の聖地';
+                
+                return `
+                    <div class="sketch-card p-2.5 flex flex-col bg-[#fdfcf7] overflow-hidden">
+                        <div class="aspect-square rounded-xl border-2 border-[#5c4a45] overflow-hidden relative shadow-[1.5px_1.5px_0px_0px_#5c4a45]">
+                            <img src="${post.image}" class="w-full h-full object-cover">
+                            <div class="absolute bottom-1 right-1 bg-black/60 text-white text-[8px] px-1.5 py-0.5 rounded-md font-bold">
+                                ${post.date}
+                            </div>
+                        </div>
+                        <div class="mt-2 flex-1 flex flex-col justify-between">
+                            <p class="text-[9px] text-[#8c7b74] font-black truncate mb-1">
+                                <i class="fa-solid fa-location-dot text-brand-500 mr-0.5"></i> ${spotName}
+                            </p>
+                            <p class="text-[9px] text-cocoa-800 font-bold leading-tight line-clamp-2">
+                                ${post.caption}
+                            </p>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function switchTab(tabId) {
+            document.querySelectorAll('.screen').forEach(el => el.classList.remove('active'));
+            document.getElementById(`screen-${tabId}`).classList.add('active');
+
+            // Reset navigation tab indicators
+            document.querySelectorAll('.nav-btn').forEach(el => {
+                el.classList.remove('text-brand-500', 'scale-105');
+                el.classList.add('text-[#8c7b74]');
+            });
+            
+            const activeNav = document.getElementById(`nav-${tabId}`);
+            activeNav.classList.remove('text-[#8c7b74]');
+            activeNav.classList.add('text-brand-500', 'scale-105');
+
+            // Map responsive resize trigger
+            if (tabId === 'map') {
+                setTimeout(() => { map.invalidateSize(); }, 150);
+            } else {
+                closeSpotSheet();
+            }
+        }
+    </script>
+</body>
+</html>
